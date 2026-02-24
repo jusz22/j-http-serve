@@ -7,13 +7,15 @@ import java.util.Map;
 
 public class Request {
     enum requestState {
-        Initialized, Done
+        Initialized, Done, ParsingHeaders
     }
 
     private RequestLine requestLine;
+    private Headers headers;
     private requestState state;
 
     public Request(InputStream stream) throws Exception {
+        this.headers = new Headers();
         requestFromReader(stream);
     }
 
@@ -34,7 +36,9 @@ public class Request {
                 int numBytesRead = stream.read(buffer, readToIndex, buffer.length - readToIndex);
 
                 if (numBytesRead == -1) {
-                    this.state = requestState.Done;
+                    if (this.state != requestState.Done) {
+                        throw new Exception("incoplete request in state: " + this.state);
+                    }
                     break;
                 }
 
@@ -42,7 +46,7 @@ public class Request {
 
                 int numBytesParsed = parse(Arrays.copyOfRange(buffer, 0, readToIndex));
 
-                buffer = Arrays.copyOfRange(buffer, numBytesParsed, readToIndex);
+                buffer = Arrays.copyOfRange(buffer, numBytesParsed, readToIndex + numBytesParsed);
                 readToIndex -= numBytesParsed;
             }
 
@@ -86,7 +90,7 @@ public class Request {
         }
 
         if (!versionParts[0].equals("HTTP")) {
-            throw new Exception("Wrong protocol" + versionParts[0]);
+            throw new Exception("Wrong protocol: " + versionParts[0]);
         }
 
         if (!versionParts[1].equals("1.1")) {
@@ -97,15 +101,47 @@ public class Request {
     }
 
     private int parse(byte[] data) throws Exception {
+        int totalBytesParsed = 0;
+
+        while (requestState.Done != this.state) {
+            data = Arrays.copyOfRange(data, totalBytesParsed, data.length);
+            int numBytesParsed = parseSingle(data);
+
+            totalBytesParsed += numBytesParsed;
+
+            if (numBytesParsed == 0) {
+                break;
+            }
+
+        }
+        return totalBytesParsed;
+    }
+
+    private int parseSingle(byte[] data) throws Exception {
+
         switch (this.state) {
             case Initialized:
                 var parsedReqLine = parseRequestLine(data);
-                if ((int) parsedReqLine.getValue() == 0)
+                if ((int) parsedReqLine.getValue() == 0) {
+
                     return 0;
+                }
 
                 this.requestLine = parsedReqLine.getKey();
-                this.state = requestState.Done;
+                this.state = requestState.ParsingHeaders;
                 return parsedReqLine.getValue();
+
+            case ParsingHeaders:
+                Map.Entry<Integer, Boolean> parseResult = this.headers.parse(data);
+
+                boolean done = parseResult.getValue();
+                int numBytesParsed = parseResult.getKey();
+
+                if (done) {
+                    this.state = requestState.Done;
+                }
+
+                return numBytesParsed;
 
             case Done:
                 throw new Exception("Trying to read data in done state");
@@ -122,5 +158,9 @@ public class Request {
 
     public RequestLine getRequestLine() {
         return requestLine;
+    }
+
+    public Headers getHeaders() {
+        return headers;
     }
 }

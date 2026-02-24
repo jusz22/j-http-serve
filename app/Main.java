@@ -14,8 +14,11 @@ public class Main {
             while (true) {
                 Socket conn = socket.accept();
                 System.out.println("Accepted connection from: " + conn.getInetAddress());
-                var requestLine = new Request(conn.getInputStream()).getRequestLine();
+                var request = new Request(conn.getInputStream());
+                var requestLine = request.getRequestLine();
+                var headers = request.getHeaders();
                 System.out.println(requestLine);
+                System.out.println(headers);
             }
         }
     }
