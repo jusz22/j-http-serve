@@ -6,7 +6,7 @@ import java.util.Map;
 public class Headers {
     private Map<String, String> headers;
 
-    Headers() {
+    public Headers() {
         this.headers = new HashMap<String, String>();
     }
 
@@ -43,21 +43,20 @@ public class Headers {
         }
 
 
-        this.appendHeader(Map.entry(key, value));
+        this.appendHeader(key, value);
 
 
         return Map.entry(idx + 2, false);
     }
 
-    private void appendHeader(Map.Entry<String, String> header) {
-        String key = header.getKey();
-
+    public void appendHeader(String key, String value) {
+        key = key.toLowerCase();
         if (this.headers.containsKey(key)) {
             String val = this.headers.get(key);
 
-            val = val + ", " + header.getValue();;
+            value = val + ", " + value;
         }
-        this.headers.put(key, header.getValue());
+        this.headers.put(key, value);
     }
 
     private boolean isValidToken(char[] data) {
@@ -68,6 +67,26 @@ public class Headers {
             }
         }
         return true;
+    }
+
+    public String getHeaderValue(String key) {
+        key = key.toLowerCase();
+        String value = this.headers.get(key);
+        if (value == null)
+            return value;
+        return value.toLowerCase();
+    }
+
+    public void override(String key, String value) {
+        this.headers.put(key.toLowerCase(), value);
+    }
+
+    public void removeHeader(String key) {
+        this.headers.remove(key.toLowerCase());
+    }
+
+    public Map<String, String> getHeaders() {
+        return this.headers;
     }
 
     @Override
