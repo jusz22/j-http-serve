@@ -1,6 +1,6 @@
 package app.internal.request;
 
-class RequestLine {
+public class RequestLine {
     private String method;
     private String httpVersion;
     private String requestTarget;
@@ -17,6 +17,10 @@ class RequestLine {
     public String toString() {
         return "RequestLine{" + "method='" + method + '\'' + ", httpVersion='" + httpVersion + '\''
                 + ", requestTarget='" + requestTarget + '\'' + '}';
+    }
+
+    public String getRequestTarget() {
+        return requestTarget;
     }
 
 }
