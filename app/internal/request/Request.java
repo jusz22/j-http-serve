@@ -7,14 +7,16 @@ import java.util.Map;
 
 public class Request {
     enum requestState {
-        Initialized, Done, ParsingHeaders
+        Initialized, Done, ParsingHeaders, ParsingBody
     }
 
     private RequestLine requestLine;
     private Headers headers;
+    private Body body;
     private requestState state;
 
     public Request(InputStream stream) throws Exception {
+        this.body = new Body(new byte[0]);
         this.headers = new Headers();
         requestFromReader(stream);
     }
@@ -26,7 +28,6 @@ public class Request {
             this.state = requestState.Initialized;
             int readToIndex = 0;
 
-
             while (requestState.Done != this.state) {
                 if (readToIndex >= buffer.length) {
                     byte[] newBuffer = Arrays.copyOf(buffer, buffer.length * 2);
@@ -37,7 +38,7 @@ public class Request {
 
                 if (numBytesRead == -1) {
                     if (this.state != requestState.Done) {
-                        throw new Exception("incoplete request in state: " + this.state);
+                        throw new Exception("incomplete request in state: " + this.state);
                     }
                     break;
                 }
@@ -104,8 +105,8 @@ public class Request {
         int totalBytesParsed = 0;
 
         while (requestState.Done != this.state) {
-            data = Arrays.copyOfRange(data, totalBytesParsed, data.length);
-            int numBytesParsed = parseSingle(data);
+            byte[] dataToParse = Arrays.copyOfRange(data, totalBytesParsed, data.length);
+            int numBytesParsed = parseSingle(dataToParse);
 
             totalBytesParsed += numBytesParsed;
 
@@ -118,7 +119,6 @@ public class Request {
     }
 
     private int parseSingle(byte[] data) throws Exception {
-
         switch (this.state) {
             case Initialized:
                 var parsedReqLine = parseRequestLine(data);
@@ -138,10 +138,32 @@ public class Request {
                 int numBytesParsed = parseResult.getKey();
 
                 if (done) {
-                    this.state = requestState.Done;
+                    this.state = requestState.ParsingBody;
                 }
 
                 return numBytesParsed;
+
+            case ParsingBody:
+                String contentLengthStr = this.headers.getHeaderValue("content-length");
+
+                if (contentLengthStr == null) {
+                    this.state = requestState.Done;
+                    return data.length;
+                }
+
+                int bodyBufferSize = this.body.appendData(data);
+
+                int contentLength = Integer.parseInt(contentLengthStr);
+
+                if (bodyBufferSize > contentLength) {
+                    throw new Exception("Content-Length to large");
+                }
+
+                if (bodyBufferSize == contentLength) {
+                    this.state = requestState.Done;
+                }
+
+                return data.length;
 
             case Done:
                 throw new Exception("Trying to read data in done state");
@@ -157,10 +179,14 @@ public class Request {
     }
 
     public RequestLine getRequestLine() {
-        return requestLine;
+        return this.requestLine;
     }
 
     public Headers getHeaders() {
-        return headers;
+        return this.headers;
+    }
+
+    public Body getBody() {
+        return this.body;
     }
 }
