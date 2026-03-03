@@ -80,7 +80,7 @@ public class Main {
     }
 
     private static void handlerVideo(Request req, Writer w) throws Exception {
-        var path = Paths.get("assets/vim.mp4");
+        var path = Paths.get("assets/vid.mp4");
 
         byte[] video = new byte[0];
 
