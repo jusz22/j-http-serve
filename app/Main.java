@@ -28,8 +28,6 @@ public class Main {
         HttpHandler handler = (req, w) -> {
             String requestTarget = req.getRequestLine().getRequestTarget();
 
-            System.out.println(requestTarget);
-
             if (requestTarget.startsWith("/httpbin")) {
                 try {
                     proxyHandler(req, w);
